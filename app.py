@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
 from typing import Dict, List, Optional, Tuple
 import re
 import time
@@ -25,16 +26,17 @@ HELPLINE_FILE = DATA_DIR / "helpline" / "latest_helpline.xlsx"
 LOGO_FILE = APP_DIR / "assets" / "nextcare_logo.png"
 
 COLORS = {
-    "navy": "#243D7C",
-    "navy_dark": "#182A5A",
-    "teal": "#76A8A7",
-    "teal_dark": "#5E9493",
-    "bg": "#E9EEF6",
-    "card": "#F7F9FC",
-    "muted": "#AEB8CA",
-    "text": "#1F2937",
-    "danger": "#C0392B",
-    "shadow": "rgba(31, 41, 55, 0.18)",
+    # Coolors palette: https://coolors.co/213471-b3bbce-3d4f84-eff0f4-71a2a4
+    "navy_dark": "#213471",   # primary title / sidebar dark
+    "muted": "#B3BBCE",       # soft secondary blue-gray
+    "navy": "#3D4F84",        # KPI cards / secondary navy
+    "bg": "#EFF0F4",          # main app background
+    "card": "#EFF0F4",        # chart/card background
+    "teal": "#71A2A4",        # chart bars/lines
+    "teal_dark": "#71A2A4",
+    "text": "#213471",
+    "danger": "#213471",
+    "shadow": "rgba(33, 52, 113, 0.18)",
 }
 
 st.set_page_config(
@@ -48,14 +50,18 @@ st.set_page_config(
 st.markdown(
     f"""
     <style>
-        .stApp {{
-            background: {COLORS['bg']};
+        html, body, .stApp, [data-testid="stAppViewContainer"] {{
+            background: {COLORS['bg']} !important;
+            color: {COLORS['text']} !important;
+        }}
+        [data-testid="stHeader"] {{
+            background: rgba(239,240,244,0.90) !important;
         }}
         [data-testid="stSidebar"] {{
-            background: linear-gradient(180deg, {COLORS['navy']} 0%, {COLORS['navy_dark']} 100%);
+            background: linear-gradient(180deg, {COLORS['navy_dark']} 0%, {COLORS['navy']} 100%) !important;
         }}
         [data-testid="stSidebar"] * {{
-            color: white !important;
+            color: {COLORS['bg']} !important;
         }}
         .block-container {{
             padding-top: 1.0rem;
@@ -65,9 +71,9 @@ st.markdown(
         .top-title {{
             text-align: center;
             font-weight: 800;
-            color: {COLORS['text']};
-            background: linear-gradient(180deg, #F9FBFF, #DDE4F0);
-            border: 1px solid rgba(31,41,55,0.35);
+            color: {COLORS['navy_dark']};
+            background: linear-gradient(180deg, {COLORS['bg']} 0%, {COLORS['muted']} 100%);
+            border: 1px solid {COLORS['muted']};
             box-shadow: 3px 3px 8px {COLORS['shadow']};
             border-radius: 12px;
             padding: 10px 18px;
@@ -75,16 +81,35 @@ st.markdown(
             margin-bottom: 14px;
             font-size: 28px;
         }}
+        .logo-box {{
+            background: {COLORS['bg']};
+            border: 1px solid {COLORS['muted']};
+            border-radius: 14px;
+            box-shadow: 3px 3px 8px {COLORS['shadow']};
+            padding: 8px 14px;
+            min-height: 82px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }}
+        .logo-img {{
+            max-width: 100%;
+            max-height: 72px;
+            object-fit: contain;
+            display: block;
+        }}
         .logo-text {{
-            font-size: 54px;
+            font-size: clamp(34px, 4vw, 54px);
             line-height: 0.9;
             font-weight: 900;
             letter-spacing: -3px;
             color: {COLORS['navy_dark']};
-            margin-top: 0;
+            white-space: nowrap;
         }}
         .logo-plus {{
-            color: {COLORS['teal_dark']};
+            color: {COLORS['teal']};
         }}
         .metric-card {{
             background: {COLORS['navy']};
@@ -92,10 +117,10 @@ st.markdown(
             box-shadow: 2px 2px 8px {COLORS['shadow']};
             padding: 13px 10px 16px 10px;
             min-height: 100px;
-            border: 1px solid rgba(255,255,255,0.15);
+            border: 1px solid {COLORS['navy_dark']};
         }}
         .metric-label {{
-            color: white;
+            color: {COLORS['bg']};
             font-weight: 800;
             font-size: 14px;
             text-align: center;
@@ -103,7 +128,7 @@ st.markdown(
             line-height: 1.15;
         }}
         .metric-value {{
-            color: white;
+            color: {COLORS['bg']};
             font-weight: 900;
             font-size: 30px;
             text-align: center;
@@ -111,26 +136,45 @@ st.markdown(
         }}
         .visual-card {{
             background: {COLORS['card']};
-            border: 1px solid rgba(31,41,55,0.45);
+            border: 1px solid {COLORS['muted']};
             box-shadow: 3px 3px 8px {COLORS['shadow']};
             border-radius: 0px;
             padding: 8px 12px 4px 12px;
             margin-bottom: 14px;
         }}
         .section-note {{
-            background: rgba(255,255,255,0.75);
+            background: {COLORS['bg']};
             border-left: 5px solid {COLORS['teal']};
+            border-top: 1px solid {COLORS['muted']};
+            border-right: 1px solid {COLORS['muted']};
+            border-bottom: 1px solid {COLORS['muted']};
             padding: 10px 14px;
             border-radius: 8px;
             margin-bottom: 12px;
-            color: {COLORS['text']};
+            color: {COLORS['navy_dark']};
         }}
         div[data-testid="stDataFrame"] {{
             box-shadow: 3px 3px 8px {COLORS['shadow']};
         }}
         .small-caption {{
-            color: #4B5563;
+            color: {COLORS['navy']};
             font-size: 13px;
+        }}
+        h1, h2, h3, h4, h5, h6, p, label, .stMarkdown {{
+            color: {COLORS['navy_dark']} !important;
+        }}
+        [data-testid="stFileUploaderDropzone"] {{
+            background: {COLORS['bg']} !important;
+            border: 1px solid {COLORS['muted']} !important;
+            color: {COLORS['navy_dark']} !important;
+        }}
+        [data-testid="stFileUploaderDropzone"] * {{
+            color: {COLORS['navy_dark']} !important;
+        }}
+        .stButton > button {{
+            background: {COLORS['navy_dark']} !important;
+            color: {COLORS['bg']} !important;
+            border: 1px solid {COLORS['navy_dark']} !important;
         }}
     </style>
     """,
@@ -140,12 +184,26 @@ st.markdown(
 # ---------------------- Helpers -------------------------
 
 def logo_and_title(title: str) -> None:
-    c1, c2, c3 = st.columns([1.15, 2.2, 1.15])
+    c1, c2, c3 = st.columns([1.35, 2.2, 0.85])
     with c1:
         if LOGO_FILE.exists():
-            st.image(str(LOGO_FILE), width=285)
+            suffix = LOGO_FILE.suffix.lower().replace(".", "") or "png"
+            if suffix == "jpg":
+                suffix = "jpeg"
+            encoded_logo = base64.b64encode(LOGO_FILE.read_bytes()).decode("utf-8")
+            st.markdown(
+                f"""
+                <div class="logo-box">
+                    <img class="logo-img" src="data:image/{suffix};base64,{encoded_logo}" alt="nextcare logo">
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
         else:
-            st.markdown('<div class="logo-text">next<span class="logo-plus">+</span>care</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="logo-box"><div class="logo-text">next<span class="logo-plus">+</span>care</div></div>',
+                unsafe_allow_html=True,
+            )
     with c2:
         st.markdown(f'<div class="top-title">{title}</div>', unsafe_allow_html=True)
     with c3:
